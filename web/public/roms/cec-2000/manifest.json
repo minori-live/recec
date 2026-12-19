@@ -1,0 +1,38 @@
+{
+  "model": "CEC-2000",
+  "version": "3.0",
+  "layout": "CEC-I",
+  "source": "cec2000.zip",
+  "chips": {
+    "u7": {
+      "origin": "local",
+      "file": "u34.rom1.27256.bin",
+      "sha256": "6951af7d659c0069cc8c9091e5ff8a3c4d78d66145225d5075d7fb88cffc2e07"
+    },
+    "u35": {
+      "origin": "local",
+      "file": "u41.rom2.27256.bin",
+      "sha256": "d587a3ae96295a86610e6b46612ee4e389eaa65f9e7b92d2d383b5df8613ab5d"
+    },
+    "u13": {
+      "origin": "local",
+      "file": "u13.9433c-0202.rcl-zh-32.bin",
+      "sha256": "ed5bdd4afa509134e85f1d020685af7ff50e279226eb869a17825b471cc1634c"
+    },
+    "u26": {
+      "origin": "local",
+      "file": "u26.9433c-0201.rcl-zh-16.bin",
+      "sha256": "9501daf657954acaa7c1a6f881b3b80bc590bfea64f3068ed71ec52a552c01aa"
+    },
+    "u33": {
+      "origin": "local",
+      "file": "u4.c3001.531000.bin",
+      "sha256": "ab61a00e684fa2ca63ea701d0b767bc0e6504ff85bb2263812395fb9e9726e40"
+    },
+    "u34": {
+      "origin": "local",
+      "file": "u7.c3002.531000.bin",
+      "sha256": "cf258d8bc13d42e9c009eb4c716951a9caff2bbcec4a30cfb64dcd9b117c7511"
+    }
+  }
+}

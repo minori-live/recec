@@ -1,13 +1,15 @@
 # recec
 
+[Open the emulator](https://minori-live.github.io/recec/)
+
 A browser emulator for the CEC-I, CEC-IA and CEC-2000 educational computers.
 The Rust core compiles to WebAssembly and emulates the NMOS 6502, PAL video,
 speaker, cassette deck and floppy drives. The interface is in Chinese.
 
 ## Quick start
 
-Install [mise](https://mise.jdx.dev/), add the [firmware](#firmware) and review
-[mise.toml](mise.toml). Run these commands from the repository root.
+Install [mise](https://mise.jdx.dev/), review [mise.toml](mise.toml) and run
+these commands from the repository root.
 
 ```sh
 mise trust
@@ -28,32 +30,9 @@ Each model and firmware version keeps its own session while you switch.
 
 ## Firmware
 
-Use an existing `web/public/roms/` directory or supply the six CEC-I 1.1
-[ROM images](https://github.com/wixette/cec-i-simulator/tree/8d63c13924b30e307b59e1e35c58ce07713b361e/roms)
-there as `u7.bin`, `u35.bin`, `u13.bin`, `u26.bin`, `u33.bin` and `u34.bin`.
-For a fresh installation, set `available.json` to `["cec-i"]` and add this
-`manifest.json` alongside the images.
-
-```json
-{
-  "model": "CEC-I", "layout": "CEC-I", "version": "1.1",
-  "chips": {
-    "u7": {"origin":"reference"}, "u35": {"origin":"reference"},
-    "u13": {"origin":"reference"}, "u26": {"origin":"reference"},
-    "u33": {"origin":"reference"}, "u34": {"origin":"reference"}
-  }
-}
-```
-
-For each additional profile, add its ID to `available.json` and put its images
-and manifest in a subdirectory named after the ID. Set `model` and `version`
-as shown below, using strings. Keep the `CEC-I` layout and filenames.
-
-| ID | Model | Version |
-| --- | --- | --- |
-| `cec-i-121` | CEC-I | 1.21 |
-| `cec-ia` | CEC-IA | 1.1 (borrowed CEC-I images) |
-| `cec-2000` | CEC-2000 | 3.0 |
+[Bundled ROMs](web/public/roms/) cover CEC-I 1.1 and 1.21, CEC-IA and
+CEC-2000 3.0. The CEC-IA profile uses the [CEC-I 1.1 images](https://github.com/wixette/cec-i-simulator/tree/8d63c13924b30e307b59e1e35c58ce07713b361e/roms).
+Each manifest lists the source and SHA-256 hashes.
 
 See the [CEC-I chip reference](docs/cec-i-chips.md) (Chinese) and
 [ROM capture guide](firmware/dumper/README.md).
@@ -73,12 +52,17 @@ appear automatically.
 | `mise run vectors` | Check all 256 opcodes using [6502/v1](https://github.com/SingleStepTests/65x02/tree/2f6980a2d95757486c7bee24355c360e40e2a224/6502/v1) JSON files in `target/vectors/`. |
 | `mise run build` | Build the static site in `web/dist/`. |
 
-Both `test-rom` and `test-web` require the CEC-I 1.1 and CEC-IA profiles.
 Before the first browser test, run `mise run web-deps` followed by
 `pnpm --dir web exec playwright install --only-shell chromium`.
 
+## Deployment
+
+[GitHub Actions](.github/workflows/pages.yml) tests pull requests and deploys
+successful builds of `main` to GitHub Pages. To host elsewhere, run
+`mise run build` and serve the contents of `web/dist/` over HTTP or HTTPS.
+All assets use relative paths (`./`), so any subdirectory works.
+
 ## License
 
-The emulator is released under the [MIT License](LICENSE). Third-party ROMs
-are excluded. The build copies installed ROMs into `web/dist/roms/`, so check
-redistribution permissions before publishing the site.
+The [MIT License](LICENSE) covers the emulator code. The bundled third-party
+ROMs are excluded.

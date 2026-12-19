@@ -1,0 +1,38 @@
+{
+  "model": "CEC-I",
+  "version": "1.21",
+  "layout": "CEC-I",
+  "source": "ceci.zip",
+  "chips": {
+    "u7": {
+      "origin": "local",
+      "file": "u7.alt",
+      "sha256": "709f63b1da540d513822a6fe301ef59880a62c7007e752b69193945d66fcd6c1"
+    },
+    "u35": {
+      "origin": "local",
+      "file": "u35.alt",
+      "sha256": "2f1cc990f2ac37122fe52ab2dc1d0aa0bb04a8d369c52b97aab66c2bdcd8721f"
+    },
+    "u13": {
+      "origin": "local",
+      "file": "u13.9433c-0202.rcl-zh-32.bin",
+      "sha256": "ed5bdd4afa509134e85f1d020685af7ff50e279226eb869a17825b471cc1634c"
+    },
+    "u26": {
+      "origin": "local",
+      "file": "u26.9433c-0201.rcl-zh-16.bin",
+      "sha256": "9501daf657954acaa7c1a6f881b3b80bc590bfea64f3068ed71ec52a552c01aa"
+    },
+    "u33": {
+      "origin": "local",
+      "file": "u33.mx231024-0059.bin",
+      "sha256": "1e7161ebb3959d8e75909183992f3383b45ef5a9f967a8eadb91b545c2ab334f"
+    },
+    "u34": {
+      "origin": "local",
+      "file": "u34.mx231024-0060.bin",
+      "sha256": "886a5fd7ec0f05f5a099591c2a77a4b358317d66205831b0264c7fa92e87c709"
+    }
+  }
+}

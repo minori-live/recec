@@ -1,0 +1,37 @@
+{
+  "model": "CEC-IA",
+  "layout": "CEC-I",
+  "source": "https://raw.githubusercontent.com/wixette/cec-i-simulator/8d63c13924b30e307b59e1e35c58ce07713b361e/roms/",
+  "chips": {
+    "u7": {
+      "origin": "reference",
+      "sha256": "779d7c665dddf39dc5586f9455695730b53b105c5192a3841238ada7a25f66d3",
+      "borrowed": true
+    },
+    "u35": {
+      "origin": "reference",
+      "sha256": "418c44073818595b472cf7c3956e6d1c8bfbdf7edc4eb7a50b5c1761d842d459",
+      "borrowed": true
+    },
+    "u13": {
+      "origin": "reference",
+      "sha256": "ed5bdd4afa509134e85f1d020685af7ff50e279226eb869a17825b471cc1634c",
+      "borrowed": true
+    },
+    "u26": {
+      "origin": "reference",
+      "sha256": "9501daf657954acaa7c1a6f881b3b80bc590bfea64f3068ed71ec52a552c01aa",
+      "borrowed": true
+    },
+    "u33": {
+      "origin": "reference",
+      "sha256": "1e7161ebb3959d8e75909183992f3383b45ef5a9f967a8eadb91b545c2ab334f",
+      "borrowed": true
+    },
+    "u34": {
+      "origin": "reference",
+      "sha256": "886a5fd7ec0f05f5a099591c2a77a4b358317d66205831b0264c7fa92e87c709",
+      "borrowed": true
+    }
+  }
+}

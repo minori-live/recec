@@ -320,6 +320,8 @@ async function checkDevices(page, input, waitForText) {
 const server = await preview({
   root: fileURLToPath(new URL('..', import.meta.url)),
   configFile: false,
+  // Serve the same relative build under an arbitrary directory on a static host.
+  base: '/preview/nested/',
   preview: { host: '127.0.0.1', port: 0 },
 })
 
@@ -331,7 +333,11 @@ try {
   const page = await browser.newPage({ viewport: { width: 1280, height: 900 } })
   const errors = []
   page.on('pageerror', error => errors.push(error.message))
+  page.on('response', response => {
+    if (response.status() >= 400) errors.push(`${response.status()} ${response.url()}`)
+  })
   await page.goto(server.resolvedUrls.local[0])
+  assert.equal(new URL(page.url()).pathname, '/preview/nested/')
 
   const button = id => page.getByTestId(id)
   const canvas = page.locator('canvas')
