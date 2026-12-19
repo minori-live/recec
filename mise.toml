@@ -1,0 +1,85 @@
+[tools]
+rust = { version = "1.100.1", profile = "minimal", components = ["rustfmt", "clippy"], targets = ["wasm32-unknown-unknown"] }
+
+node = "24.24.0"
+pnpm = "12.28.0"
+
+[tasks.check]
+run = [
+  "cargo fmt --all --check",
+  "cargo clippy --locked --workspace --all-targets -- -D warnings",
+]
+
+[tasks.test]
+run = "cargo test --locked --workspace"
+
+[tasks.wasm]
+run = "cargo build --locked --workspace --release --target wasm32-unknown-unknown"
+
+[tasks.bindings]
+depends = ["wasm"]
+tools."github:wasm-bindgen/wasm-bindgen" = "0.2.130"
+run = "wasm-bindgen --target web --out-dir web/src/generated target/wasm32-unknown-unknown/release/recec_wasm.wasm"
+
+[tasks.web-deps]
+run = "pnpm --dir web install --frozen-lockfile"
+
+[tasks.test-rom]
+description = "Test firmware installed in web/public/roms on the native 6502"
+run = "cargo test --locked --release -p recec-core --test rom_boot --test peripherals --test disk_boot --test expansion_rom -- --ignored"
+
+[tasks.capture]
+description = "Build the banked ROM collector and encode a monitor-compatible tape"
+depends = ["dumper"]
+run = [
+  '"target/cc65/bin/ca65" -o target/capture.o firmware/dumper/capture.s',
+  '"target/cc65/bin/ld65" -C firmware/dumper/capture.cfg -o target/capture.bin target/capture.o',
+  "cargo run --locked --release -p recec-core --example tape -- encode target/capture.bin target/capture.wav",
+]
+
+[tasks.test-capture]
+depends = ["capture"]
+run = "cargo test --locked --release -p recec-core --test dump -- --ignored"
+
+[tasks.dev]
+depends = ["bindings", "web-deps"]
+run = "pnpm --dir web dev"
+
+[tasks.build]
+depends = ["bindings", "web-deps"]
+run = "pnpm --dir web build"
+
+[tasks.test-web]
+depends = ["build"]
+run = "pnpm --dir web test"
+
+[tasks.verify]
+description = "Run the native probe and local Klaus functional test"
+depends = ["dumper"]
+run = [
+  "cargo run --locked --release --example verify -- dumper",
+  "cargo run --locked --release --example verify -- klaus",
+]
+
+[tasks.vectors]
+description = "Verify all 256 opcodes against local SingleStepTests files in target/vectors"
+env.SINGLE_STEP_6502 = "{{config_root}}/target/vectors"
+run = "cargo test --locked --release -p recec-6502 --test vectors -- --ignored"
+
+[tasks.dumper]
+description = "Assemble the CEC-I probe into target/dumper.bin"
+tools.cmake = "4.4.4"
+run = [
+  'cmake -S firmware/dumper -B target/cc65 -DCC65_SOURCE="{{ tools.cc65.path }}" {% if os() == "windows" %}-A Win32{% else %}-DCMAKE_BUILD_TYPE=Release{% endif %}',
+  "cmake --build target/cc65 --config Release",
+  '"target/cc65/bin/ca65" -o target/dumper.o firmware/dumper/main.s',
+  '"target/cc65/bin/ld65" -C firmware/dumper/dumper.cfg -o target/dumper.bin target/dumper.o',
+]
+
+# Upstream V2.19 ships source. Build only the assembler and linker, on demand.
+[tasks.dumper.tools."http:cc65"]
+version = "2.19"
+url = "https://codeload.github.com/cc65/cc65/tar.gz/refs/tags/V2.19"
+checksum = "sha256:157b8051aed7f534e5093471e734e7a95e509c577324099c3c81324ed9d0de77"
+format = "tar.gz"
+strip_components = 1
