@@ -90,7 +90,27 @@ impl Tape {
         WavChunks::new(&self.pulses, self.duration)
     }
     pub fn records(&self) -> Vec<Vec<u8>> {
-        decode(&self.pulses)
+        let mut pulses = self.pulses();
+        let mut records = Vec::new();
+        while let Some(mut bytes) = next_block(&mut pulses) {
+            if bytes.len() > 2 && bytes.last() == Some(&0) {
+                bytes.pop();
+            }
+            if bytes.len() >= 2 && bytes.iter().fold(0xff, |sum, b| sum ^ b) == 0 {
+                bytes.pop();
+                records.push(bytes);
+            }
+        }
+        records
+    }
+
+    /// Apple II Game Server BASIC tapes start with a length and an autorun
+    /// flag. Inspect the first block only, leaving playback to the firmware.
+    pub fn applesoft_autorun(&self) -> bool {
+        let mut pulses = self.pulses();
+        matches!(next_block(&mut pulses).as_deref(),
+            Some([lo, hi, 0xd5, check] | [lo, hi, 0xd5, check, 0])
+                if lo ^ hi ^ 0xd5 ^ check == 0xff)
     }
 
     /// Append a binary monitor record. The start and end addresses are
@@ -186,8 +206,7 @@ impl Tape {
 
 // Estimate tape speed from each leader. Both polarities are accepted, and
 // pairing half waves makes data insensitive to asymmetric comparator duty.
-fn decode(pulses: &[u32]) -> Vec<Vec<u8>> {
-    let mut records = Vec::new();
+fn next_block(pulses: &mut &[u32]) -> Option<Vec<u8>> {
     let mut i = 0;
     while i + 64 < pulses.len() {
         if !(535..=830).contains(&pulses[i]) {
@@ -222,15 +241,10 @@ fn decode(pulses: &[u32]) -> Vec<Vec<u8>> {
                 bits = 0;
             }
         }
-        if bytes.len() > 2 && bytes.last() == Some(&0) {
-            bytes.pop();
-        }
-        if bytes.len() >= 2 && bytes.iter().fold(0xff, |sum, b| sum ^ b) == 0 {
-            bytes.pop();
-            records.push(bytes);
-        }
+        *pulses = &pulses[i..];
+        return Some(bytes);
     }
-    records
+    None
 }
 
 #[cfg(test)]

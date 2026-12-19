@@ -10,7 +10,9 @@ import Devices from './Devices.vue'
 
 const canvas = ref<HTMLCanvasElement | null>(null)
 const lines = ref<Partial<Record<Profile, string>>>({})
+const command = ref<HTMLInputElement>()
 const display = ref<HTMLElement>()
+const canFullscreen = document.fullscreenEnabled
 const dialog = ref<HTMLDialogElement>()
 const scanlines = ref(true)
 const { ready, error, running, speed, monitor, signal, color, cycles, registers,
@@ -43,6 +45,7 @@ const shortcuts = [
 ]
 
 function sendLine() {
+  if (!command.value?.reportValidity()) return
   type((lines.value[profile.value] ?? '') + '\r')
   lines.value[profile.value] = ''
 }
@@ -166,7 +169,7 @@ onUnmounted(() => {
         <button data-testid="screenshot" :disabled="!enabled" @click="screenshot" title="保存 PNG 画面">
           <Camera />截图
         </button>
-        <button v-if="display?.requestFullscreen" :disabled="!enabled" @click="fullscreen" title="全屏显示">
+        <button v-if="canFullscreen" :disabled="!enabled" @click="fullscreen" title="全屏显示">
           <Maximize />全屏
         </button>
       </div>
@@ -197,13 +200,15 @@ onUnmounted(() => {
         </div>
       </section>
 
-      <section>
+      <section class="keyboard">
         <div class="heading"><Keyboard /><h2>键盘输入</h2></div>
-        <form class="command" @submit.prevent="sendLine">
-          <input aria-label="向学习机发送一行" :disabled="!enabled" v-model="lines[profile]" placeholder="PRINT 6*7"
+        <!-- Toy's preview sandbox blocks form submission, including submit.prevent. -->
+        <div class="command">
+          <input ref="command" aria-label="向学习机发送一行" :disabled="!enabled" v-model="lines[profile]" placeholder="PRINT 6*7"
+            @keydown.enter="!$event.isComposing && sendLine()"
             spellcheck="false" autocapitalize="characters" autocomplete="off" pattern="[ -~]*" title="请输入 ASCII 字符">
-          <button :disabled="!enabled">发送 ↵</button>
-        </form>
+          <button :disabled="!enabled" @click="sendLine">发送 ↵</button>
+        </div>
         <div class="softkeys">
           <button v-for="[code, label] in panelKeys" :key="code" :disabled="!enabled"
             @click="press(code)">{{ label }}</button>

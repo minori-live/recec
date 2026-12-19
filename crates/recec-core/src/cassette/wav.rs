@@ -143,6 +143,8 @@ pub(super) fn read(bytes: &[u8]) -> Result<Vec<u32>, Error> {
     let offset = if power[1] > power[0] { size } else { 0 };
     let (mut dc, mut peak) = (0.0f32, 0.0f32);
     let mut last = None;
+    let mut previous = 0.0f32;
+    let mut crossing = 0;
     let mut positive = false;
     let mut result = Vec::new();
     for (i, frame) in audio.chunks_exact(stride).enumerate() {
@@ -150,20 +152,32 @@ pub(super) fn read(bytes: &[u8]) -> Result<Vec<u32>, Error> {
         dc += x * (40.0 / rate as f32);
         peak = (peak * (1.0 - 8.0 / rate as f32)).max(x.abs());
         let threshold = (peak * 0.17).max(0.002);
+        // Hysteresis confirms an edge, but its delay depends on the tone.
+        // Timestamp the preceding zero crossing instead. At 44.1 kHz even
+        // one sample of jitter can turn a c2t CD pilot into an end marker.
+        if previous.is_sign_negative() != x.is_sign_negative() {
+            let late = x / (x - previous);
+            crossing =
+                ((i as u64 * HZ).saturating_sub((late * HZ as f32) as u64) + rate / 2) / rate;
+        }
+        previous = x;
         if (positive && x < -threshold)
             || (!positive && x > threshold)
             || (last.is_none() && x.abs() > threshold)
         {
-            let when = (i as u64 * HZ + rate / 2) / rate;
             if let Some(prev) = last {
-                let delta: u64 = when - prev;
-                if delta < 70 {
+                let delta: u64 = crossing - prev;
+                // c2t HIFI uses a 12 kHz tone. Its half-waves last only
+                // 42–43 CPU clocks (two samples at 48 kHz).
+                if delta < 32 {
                     continue;
                 }
                 result.push(delta.min(u64::from(u32::MAX)) as u32);
+            } else {
+                crossing = (i as u64 * HZ + rate / 2) / rate;
             }
             positive = x > 0.0;
-            last = Some(when);
+            last = Some(crossing);
         }
     }
     Ok(result)

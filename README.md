@@ -23,6 +23,10 @@ prompt, enter `PRINT 6*7` and press Enter. You should see `42`.
 - Enter `LG` for LOGO on the CEC-I or `CALL -151` for the Monitor.
 - Press Page Up for Chinese input and Page Down to switch back.
 - Mount a boot disk in D1 and enter `PR#6` to start it.
+- For [Apple II Game Server](https://asciiexpress.net/gameserver/) tapes, use
+  CEC-I 1.1 or CEC-IA. At the `]` prompt, mount a `]` WAV and click **Apple II LOAD**
+  to rewind, enter `CALL 55497` and play. Use ordinary `LOAD` for CEC recordings.
+  For a `*` WAV, enter `CALL -151`, then `800.A00R 800G` and press Play.
 - Choose a speed from 0.25× to 4× or select the last option for unlimited speed.
 
 Each model and firmware version keeps its own session while you switch.
@@ -61,6 +65,13 @@ Before the first browser test, run `mise run web-deps` followed by
 successful builds of `main` to GitHub Pages. To host elsewhere, run
 `mise run build` and serve the contents of `web/dist/` over HTTP or HTTPS.
 All assets use relative paths (`./`), so any subdirectory works.
+
+### Bilibili Toy
+
+Run `mise run build-toy` and zip the contents of `web/dist-toy/` with
+`index.html` at the archive root. Only this build loads the Toy SDK.
+To test a package, extract it and run `node web/tests/toy.mjs <directory>`
+from the repository root with Playwright Chromium installed.
 
 ## License
 

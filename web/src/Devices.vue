@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import {
   CassetteTape, CircuitBoard, Circle, Download, Eject, FolderOpen, Gamepad2,
   HardDrive, Play, Printer, Rewind, RotateCcw, Square, X,
@@ -22,6 +22,7 @@ const panel = ref('')
 const message = ref('')
 const loading = ref(false)
 const tapeName = ref('')
+const applesoft = ref(false)
 const recorded = ref(false)
 const drives = ref(Array.from({ length: props.vm.drive_count }, () => ({ name: '', protect: true })))
 const padMode = ref<GamePortMode>('off')
@@ -36,6 +37,13 @@ const modified = computed(() => recorded.value || drives.value.some((_, i) => fl
 const irq = computed(() => !!(props.info[7] & 1))
 const ready = computed(() => !(props.info[7] & 2))
 let disposed = false
+
+type MediaChange =
+  | { action: '替换磁带', name: string, bytes: Uint8Array, binary: boolean }
+  | { action: '取出磁带' }
+  | { action: '取出软盘', drive: number }
+const discardDialog = ref<HTMLDialogElement>()
+const pending = shallowRef<MediaChange>()
 
 function choose(key: string) {
   panel.value = panel.value === key ? '' : key
@@ -53,6 +61,47 @@ function act(fn: () => void) {
     fn()
     emit('refresh')
   } catch (e) { message.value = e instanceof Error ? e.message : String(e) }
+}
+
+function changeMedia(change: MediaChange) {
+  // The running disk may have been written since the last display sample.
+  const dirty = change.action === '取出软盘'
+    ? props.vm.devices()[3] & (1 << (15 + change.drive))
+    : recorded.value
+  if (!dirty) return applyChange(change)
+  if (!props.active) return
+  pending.value = change
+  props.vm.release_keys()
+}
+
+watch(pending, change => {
+  if (change) discardDialog.value?.showModal()
+}, { flush: 'post' })
+
+function dismiss(confirmed = false) {
+  const change = pending.value
+  pending.value = undefined
+  discardDialog.value?.close()
+  if (confirmed && change) applyChange(change)
+}
+
+function applyChange(change: MediaChange) {
+  act(() => {
+    if (change.action === '取出软盘') {
+      props.vm.disk_eject(change.drive)
+      drives.value[change.drive].name = ''
+      return
+    }
+    if (change.action === '替换磁带') {
+      applesoft.value = props.vm.load_tape(change.bytes, change.binary)
+      tapeName.value = change.name
+    } else {
+      props.vm.tape_action('eject')
+      applesoft.value = false
+      tapeName.value = ''
+    }
+    recorded.value = false
+  })
 }
 
 function save(name: string, bytes: Uint8Array | Blob, mime = 'application/octet-stream') {
@@ -76,13 +125,11 @@ async function importFile(event: Event, kind: 'tape' | 'card' | number) {
     const bytes = new Uint8Array(await file.arrayBuffer())
     if (disposed) return
     const ext = file.name.split('.').pop()!.toLowerCase()
+    if (kind === 'tape') {
+      return changeMedia({ action: '替换磁带', name: file.name, bytes, binary: ext === 'bin' })
+    }
     act(() => {
-      if (kind === 'tape') {
-        if (recorded.value && !confirm('替换磁带会丢弃当前录音，继续吗？')) return
-        props.vm.load_tape(bytes, ext === 'bin')
-        tapeName.value = file.name
-        recorded.value = false
-      } else if (kind === 'card') {
+      if (kind === 'card') {
         props.vm.card(slot.value, 'rom', bytes)
         card.value = file.name
       } else {
@@ -95,15 +142,11 @@ async function importFile(event: Event, kind: 'tape' | 'card' | number) {
 }
 
 function transport(op: string) {
-  if (op === 'eject' && recorded.value && !confirm('取出后录音将从内存移除。已保存所需数据吗？')) return
   act(() => {
     props.vm.tape_action(op)
     if (op === 'record') {
       recorded.value = true
       tapeName.value ||= '新录音'
-    } else if (op === 'eject') {
-      recorded.value = false
-      tapeName.value = ''
     }
   })
 }
@@ -123,14 +166,6 @@ function exportTape(raw: boolean) {
   })
 }
 
-function ejectDisk(i: number) {
-  if (flag(15+i) && !confirm('取出后软盘修改将从内存移除。已保存所需数据吗？')) return
-  act(() => {
-    props.vm.disk_eject(i)
-    drives.value[i].name = ''
-  })
-}
-
 function pins(change: 'irq' | 'rdy' | 'nmi' | 'so') {
   const line = change === 'irq' ? !irq.value : irq.value
   const run = change === 'rdy' ? !ready.value : ready.value
@@ -147,6 +182,9 @@ function keepRecording(e: BeforeUnloadEvent) {
   e.preventDefault()
   e.returnValue = true
 }
+watch(() => props.active, active => {
+  if (!active) dismiss()
+})
 watch(modified, dirty => {
   if (dirty) window.addEventListener('beforeunload', keepRecording)
   else window.removeEventListener('beforeunload', keepRecording)
@@ -183,10 +221,12 @@ onBeforeUnmount(() => {
             <input data-testid="tape-file" type="file" accept=".wav,.pulse,.bin" :disabled="loading || tape !== 0" @change="importFile($event, 'tape')">
           </label>
           <button data-testid="tape-rewind" :disabled="!tapeName || tape === 2" @click="transport('rewind')"><Rewind />倒带</button>
-          <button data-testid="tape-play" :disabled="!info[2] || tape !== 0" @click="transport('play')"><Play />播放</button>
+          <button data-testid="tape-play" :disabled="loading || !info[2] || tape !== 0" @click="transport('play')"><Play />播放</button>
+          <button v-if="applesoft" :disabled="loading || tape !== 0" @click="transport('applesoft')"
+            title="在 BASIC 的 ] 提示符下倒带并执行 CALL 55497">Apple II LOAD</button>
           <button data-testid="tape-stop" :disabled="!tape" @click="transport('stop')"><Square />停止</button>
-          <button data-testid="tape-record" :disabled="!!tape" @click="transport('record')"><Circle class="danger" fill="currentColor" />{{ info[2] ? '续录' : '录音' }}</button>
-          <button data-testid="tape-eject" :disabled="!tapeName || !!tape" @click="transport('eject')"><Eject />取出</button>
+          <button data-testid="tape-record" :disabled="loading || !!tape" @click="transport('record')"><Circle class="danger" fill="currentColor" />{{ info[2] ? '续录' : '录音' }}</button>
+          <button data-testid="tape-eject" :disabled="loading || !tapeName || !!tape" @click="changeMedia({ action: '取出磁带' })"><Eject />取出</button>
         </div>
         <div class="line controls">
           <button data-testid="tape-export" :disabled="!info[2] || tape === 2" @click="exportTape(false)"><Download />WAV</button>
@@ -206,7 +246,7 @@ onBeforeUnmount(() => {
           <template v-else>
             <span>{{ flag(13+i) ? '只读' : '可写' }}</span>
             <button :data-testid="'disk-export-' + i" @click="act(() => save(drive.name, vm.disk_export(i)))"><Download />导出</button>
-            <button :data-testid="'disk-eject-' + i" @click="ejectDisk(i)"><Eject />取出</button>
+            <button :data-testid="'disk-eject-' + i" @click="changeMedia({ action: '取出软盘', drive: i })"><Eject />取出</button>
           </template>
         </div>
         <div v-if="flag(8) && drives.length === 1" class="line">
@@ -261,6 +301,18 @@ onBeforeUnmount(() => {
       </div>
       <p v-if="message" class="danger" aria-live="polite">{{ message }}</p>
     </div>
+    <dialog ref="discardDialog" aria-labelledby="discard-title" aria-describedby="discard-detail"
+      @cancel.prevent="dismiss()" @click.self="dismiss()" @keydown.stop @paste.stop>
+      <article>
+        <h2 id="discard-title">{{ pending?.action }}？</h2>
+        <p id="discard-detail">{{ pending?.action === '取出软盘'
+          ? `D${pending.drive + 1} 中未导出的软盘修改将丢失。` : '未导出的录音将丢失。' }}</p>
+        <div class="line controls">
+          <button @click="dismiss()">取消</button>
+          <button class="danger" @click="dismiss(true)">{{ pending?.action }}</button>
+        </div>
+      </article>
+    </dialog>
   </section>
 </template>
 
@@ -280,6 +332,7 @@ onBeforeUnmount(() => {
 .tray { margin: 0 18px; padding: 18px 0; border-top: 1px solid var(--rule); font-size: 13px }
 .line { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; min-height: 27px }
 .line + .line { margin-top: 12px }
+dialog .controls { justify-content: flex-end; margin-top: 18px }
 .mapping { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--rule) }
 strong { margin-right: auto; color: #2d322b; overflow-wrap: anywhere; font-size: 14px }
 code { font: 500 13px var(--mono) }

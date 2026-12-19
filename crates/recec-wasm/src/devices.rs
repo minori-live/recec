@@ -80,7 +80,8 @@ impl Machine {
         ]
     }
 
-    pub fn load_tape(&mut self, bytes: &[u8], binary: bool) -> Result<(), JsError> {
+    /// Return whether the mounted tape can use the Apple II LOAD shortcut.
+    pub fn load_tape(&mut self, bytes: &[u8], binary: bool) -> Result<bool, JsError> {
         let b = &mut self.system.board;
         if binary {
             if bytes.is_empty() || bytes.len() > 65536 {
@@ -89,10 +90,12 @@ impl Machine {
             let mut tape = Tape::default();
             tape.append(bytes);
             b.tape = tape;
-        } else {
-            b.tape.load(bytes)?;
+            return Ok(false);
         }
-        Ok(())
+        b.tape.load(bytes)?;
+        // $D8C9 calls the Monitor's READ vector at $FEFD twice. On 1.1 it
+        // jumps to $D156. Later firmware redirects it to a different format.
+        Ok(b.roms.u7[0x7efd..0x7f00] == [0x4c, 0x56, 0xd1] && b.tape.applesoft_autorun())
     }
 
     pub fn tape_action(&mut self, op: &str) -> Result<(), JsError> {
@@ -101,6 +104,13 @@ impl Machine {
             "rewind" => t.rewind(),
             "stop" => t.stop(),
             "play" => t.play(),
+            "applesoft" => {
+                // Use the original Applesoft routine via the keyboard. CEC
+                // BASIC's LOAD scans for $55 and skips $D5 autorun headers.
+                t.rewind();
+                t.play();
+                self.system.type_bytes(b"CALL 55497\r");
+            }
             "record" => t.resume_recording(),
             "eject" => *t = Tape::default(),
             _ => return Err(JsError::new("unknown tape operation")),

@@ -49,6 +49,11 @@ run = "pnpm --dir web dev"
 depends = ["bindings", "web-deps"]
 run = "pnpm --dir web build"
 
+[tasks.build-toy]
+description = "Build the Bilibili Toy site in web/dist-toy"
+depends = ["bindings", "web-deps"]
+run = "pnpm --dir web build --mode toy --outDir dist-toy"
+
 [tasks.test-web]
 depends = ["build"]
 run = "pnpm --dir web test"
