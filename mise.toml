@@ -41,6 +41,19 @@ run = [
 depends = ["capture"]
 run = "cargo test --locked --release -p recec-core --test dump -- --ignored"
 
+[tasks.apple-tape]
+description = "Record a CEC BASIC bootstrap for Apple II tapes and Apple II Plus ROMs"
+depends = ["dumper"]
+run = [
+  '"target/cc65/bin/ca65" -o target/apple-tape.o firmware/apple-tape/loader.s',
+  '"target/cc65/bin/ld65" -C firmware/apple-tape/loader.cfg -o target/apple-tape.bin target/apple-tape.o',
+  "cargo run --locked --release -p recec-core --example apple_tape",
+]
+
+[tasks.test-apple-tape]
+depends = ["apple-tape"]
+run = "cargo test --locked --release -p recec-core --example apple_tape -- --ignored"
+
 [tasks.dev]
 depends = ["bindings", "web-deps"]
 run = "pnpm --dir web dev"

@@ -27,6 +27,8 @@ prompt, enter `PRINT 6*7` and press Enter. You should see `42`.
   CEC-I 1.1 or CEC-IA. At the `]` prompt, mount a `]` WAV and click **Apple II LOAD**
   to rewind, enter `CALL 55497` and play. Use ordinary `LOAD` for CEC recordings.
   For a `*` WAV, enter `CALL -151`, then `800.A00R 800G` and press Play.
+- On CEC-I 1.21 and CEC-2000 3.0, use the [bootstrap tape](firmware/apple-tape/)
+  to read Apple II tapes or start a 12 KiB Apple II Plus ROM in RAM.
 - Choose a speed from 0.25× to 4× or select the last option for unlimited speed.
 
 Each model and firmware version keeps its own session while you switch.
