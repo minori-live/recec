@@ -61,7 +61,7 @@ impl Expansion {
         )
     }
 
-    /// A virtual ASCII printer with a small 6502 COUT routine at Cn00.
+    /// Parallel printer with an ASCII COUT routine and an 8-bit data latch.
     pub fn printer(&mut self, slot: u8) -> Result<(), Error> {
         self.install(slot, Card::Printer { ready: 0 })
     }
@@ -108,7 +108,7 @@ impl Expansion {
                     }
                     Card::Printer { ready } => {
                         if let Some(byte) = value {
-                            self.output.push(byte & 0x7f);
+                            self.output.push(byte);
                             *ready = cycle.saturating_add(16);
                         }
                         Some(u8::from(cycle < *ready) << 7)
@@ -122,9 +122,20 @@ impl Expansion {
                         self.selected = data.len() == EXTENDED;
                         Some(data[index])
                     }
-                    Card::Printer { .. } => {
-                        // PHP; BIT $C0n0; BMI wait; STA $C0n0; PLP; RTS.
-                        let driver = [0x08, 0x2c, io, 0xc0, 0x30, 0xfb, 0x8d, io, 0xc0, 0x28, 0x60];
+                    Card::Printer { ready } => {
+                        // U35 polls $C1C1 before each graphics byte. The hardware
+                        // reference also documents the BUSY signal at $C1C4.
+                        if matches!(index, 0xc1 | 0xc4) {
+                            return Some(u8::from(cycle < *ready) << 7);
+                        }
+                        // Strip the display bit only in the PR#n text driver.
+                        let page = 0xc0 + *slot;
+                        let driver = [
+                            0x08, 0x48, 0x29, 0x7f, // PHP; PHA; AND #$7F
+                            0x2c, 0xc1, page, 0x30, 0xfb, // BIT $CnC1; BMI wait
+                            0x8d, io, 0xc0, // STA data
+                            0x68, 0x28, 0x60, // PLA; PLP; RTS
+                        ];
                         Some(driver.get(index).copied().unwrap_or(0xff))
                     }
                 }
@@ -207,9 +218,12 @@ mod tests {
         bus.printer(1).unwrap();
         bus.access(0xc090, Some(0xc1), 10);
         assert_eq!(bus.access(0xc090, None, 11), Some(0x80));
+        assert_eq!(bus.access(0xc1c1, None, 11), Some(0x80));
+        assert_eq!(bus.access(0xc1c4, None, 11), Some(0x80));
         assert_eq!(bus.access(0xc090, None, 26), Some(0));
+        assert_eq!(bus.access(0xc1c1, None, 26), Some(0));
         bus.reset();
-        assert_eq!(bus.printout(), b"A");
+        assert_eq!(bus.printout(), &[0xc1]);
         bus.clear_printout();
         assert!(bus.printout().is_empty());
     }

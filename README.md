@@ -22,6 +22,9 @@ prompt, enter `PRINT 6*7` and press Enter. You should see `42`.
 
 - Enter `LG` for LOGO on the CEC-I or `CALL -151` for the Monitor.
 - Press Page Up for Chinese input and Page Down to switch back.
+- For dot-matrix printing, connect the printer in slot 1, press Page Up and
+  enter `POKE 1659,1:PRINT "CEC-I":POKE 1659,0`. Use `PR#1` for plain text
+  in Western mode and `PR#0` to restore the display.
 - Mount a boot disk in D1 and enter `PR#6` to start it.
 - For [Apple II Game Server](https://asciiexpress.net/gameserver/) tapes, use
   CEC-I 1.1 or CEC-IA. At the `]` prompt, mount a `]` WAV and click **Apple II LOAD**

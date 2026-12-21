@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch, watchPostEffect } from 'vue'
 import {
   CassetteTape, CircuitBoard, Circle, Download, Eject, FolderOpen, Gamepad2,
   HardDrive, Play, Printer, Rewind, RotateCcw, Square, X,
 } from '@lucide/vue'
 import type { Machine } from './generated/recec_wasm'
 import GamePort, { type GamePortMode } from './GamePort.vue'
+import { drawSheet, printSheets } from './printer'
 
 const props = defineProps<{ vm: Machine, info: Uint32Array, active: boolean, ia: boolean }>()
 const iieMemory = ref(false)
@@ -29,7 +30,11 @@ const padMode = ref<GamePortMode>('off')
 const manualAxes = ref([128, 128, 128, 128])
 const slot = ref(1)
 const card = ref('')
-const print = ref('')
+const spool = shallowRef<Uint8Array>(new Uint8Array())
+const sheets = computed(() => printSheets(spool.value))
+const printText = computed(() => new TextDecoder().decode(spool.value).replace(/\r\n?/g, '\n'))
+const page = ref(0)
+const paper = ref<HTMLCanvasElement>()
 const tape = computed(() => props.info[0])
 const disk = computed(() => props.info[3])
 const flag = (bit: number) => !!(disk.value & (1 << bit))
@@ -190,8 +195,21 @@ watch(modified, dirty => {
   else window.removeEventListener('beforeunload', keepRecording)
 })
 watch(() => props.info[5], () => {
-  print.value = new TextDecoder().decode(props.vm.printout()).replaceAll('\r', '\n')
+  spool.value = props.vm.printout()
+  page.value = Math.max(0, sheets.value.length - 1)
 })
+watchPostEffect(() => {
+  if (panel.value !== 'expansion' || !paper.value) return
+  const sheet = sheets.value[page.value]
+  if (!sheet) return
+  drawSheet(paper.value, sheet)
+  const viewport = paper.value.parentElement!
+  viewport.scrollTop = page.value === sheets.value.length - 1 ? viewport.scrollHeight : 0
+})
+function savePaper() {
+  const name = 'recec-' + (page.value + 1) + '.png'
+  paper.value?.toBlob(blob => { if (blob) save(name, blob) })
+}
 onMounted(() => emit('refresh'))
 onBeforeUnmount(() => {
   disposed = true
@@ -265,7 +283,7 @@ onBeforeUnmount(() => {
             <option v-for="n in [1,2,4,5,7]" :value="n" :key="n">槽位 {{ n }}</option>
           </select>
           <template v-if="!card">
-            <button data-testid="printer-connect" @click="act(() => { vm.card(slot,'printer',[]); card = '文本打印机' })"><Printer />连接打印机</button>
+            <button data-testid="printer-connect" @click="act(() => { vm.card(slot,'printer',[]); card = 'MX-80 III 兼容打印机' })"><Printer />连接打印机</button>
             <label><FolderOpen />装入 ROM 卡<input type="file" accept=".bin,.rom" @change="importFile($event,'card')"></label>
           </template>
           <template v-else>
@@ -273,10 +291,20 @@ onBeforeUnmount(() => {
             <button @click="act(() => { vm.card(slot,'eject',[]); card = '' })"><X />断开</button>
           </template>
         </div>
-        <pre data-testid="printout">{{ print || '打印缓冲区为空' }}</pre>
+        <div v-if="sheets.length" class="paper">
+          <canvas ref="paper" data-testid="print-paper" aria-label="打印预览"></canvas>
+        </div>
+        <pre v-else data-testid="printout">{{ printText || '打印缓冲区为空' }}</pre>
         <div class="line controls">
-          <button :disabled="!print" @click="save('recec.txt', vm.printout(), 'text/plain')"><Download />保存文本</button>
-          <button :disabled="!print" @click="act(() => vm.clear_printout())">清空</button>
+          <template v-if="sheets.length">
+            <select v-if="sheets.length > 1" v-model="page" aria-label="打印页">
+              <option v-for="n in sheets.length" :key="n" :value="n - 1">第 {{ n }} 页</option>
+            </select>
+            <button data-testid="print-png" @click="savePaper"><Download />保存图片</button>
+            <button data-testid="print-raw" @click="save('recec.prn', spool)"><Download />保存原始数据</button>
+          </template>
+          <button v-else :disabled="!spool.length" @click="save('recec.txt', spool, 'text/plain')"><Download />保存文本</button>
+          <button data-testid="print-clear" :disabled="!spool.length" @click="act(() => vm.clear_printout())">清空</button>
         </div>
       </div>
       <div v-show="panel === 'board'">
@@ -351,6 +379,9 @@ p { margin: 12px 0 0; line-height: 1.7; color: #686b62; overflow-wrap: anywhere 
 .danger { color: #bb3415 }
 pre { padding: 12px; background: #f3f3eb; border: 1px solid var(--rule); min-height: 60px; max-height: 175px;
   white-space: pre-wrap; overflow: auto; overflow-wrap: anywhere; font: 14px/1.45 var(--mono); border-radius: 8px }
+.paper { overflow: auto; background: white; border: 1px solid var(--rule); border-radius: 8px;
+  margin: 13px 0; max-height: 250px }
+.paper canvas { display: block; image-rendering: pixelated }
 @container (max-width: 520px) {
   .tabs button { flex-direction: column; gap: 2px; font-size: 12px; height: 49px }
   .tray { margin: 0 12px; padding: 13px 0 }
